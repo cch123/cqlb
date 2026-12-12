@@ -225,15 +225,15 @@
       <div class="eyebrow">macOS 输入法 · 开源</div>
       <h1>每个字，<br>只取<em>头两笔</em>。</h1>
       <p>单字、词组最多四键。打满四键没有重码就直接上屏，不用按空格，也不用在一长串候选里找字。</p>
-      <a class="btn" href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-installer.pkg">下载安装包 ↓</a>
-      <div class="meta"><span id="ver">最新版</span> · pkg · 约 5 MB · <a href="https://github.com/cch123/cqlb/releases/latest">更新说明</a></div>
+      <a class="btn" href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-notarized.dmg">下载 DMG ↓</a>
+      <div class="meta"><span id="ver">最新版</span> · Apple 芯片 · 已签名并公证 · <a href="https://github.com/cch123/cqlb/releases/latest">更新说明</a></div>
     </div>
   </header>
 
   <section id="demo">
     <div class="head"><h2>打字示范</h2><span class="no">壹 / DEMO</span></div>
     <div class="desk">
-      <div class="keys" id="keys" aria-hidden="true"></div>
+      <div class="keys" id="demo-keys" aria-hidden="true"></div>
       <div class="gaozhi" id="gaozhi" aria-label="输入演示"></div>
       <div class="strip" id="strip" aria-hidden="true"></div>
     </div>
@@ -246,9 +246,11 @@
       <div class="entry"><div class="num">壹</div><h3>四键自动上屏</h3><p>每个方案约十二万词条。四键打满且无重码，字直接落到纸上。</p></div>
       <div class="entry"><div class="num">贰</div><h3>只提示还没按的键</h3><p>候选窗不复述你打过的编码，只告诉你下一键按什么，学码表的时候尤其省眼睛。</p></div>
       <div class="entry"><div class="num">叁</div><h3>两种编码方案</h3><p>超强两笔之外，也内置超强音形：编码只用 26 个字母。在设置里切换，立即生效。</p></div>
-      <div class="entry"><div class="num">肆</div><h3>拼音反查，临时英文</h3><p>不会拆的字，以 <code>i</code> 开头打拼音，旁边给出它的编码。以 <code>'</code> 开头则临时输入英文。</p></div>
-      <div class="entry"><div class="num">伍</div><h3>用户词库</h3><p>一个文本文件，一行一个词。不写编码就按构词规则自动编码，保存即生效。</p></div>
-      <div class="entry"><div class="num">陆</div><h3>不要权限</h3><p>标准的系统输入法，由 macOS 按需加载。不需要辅助功能权限，不常驻登录项。</p></div>
+      <div class="entry"><div class="num">肆</div><h3>拼音反查，临时英文</h3><p>不会拆的字，以 <code>i</code> 开头打拼音，旁边给出它的编码。两笔按 <code>'</code>、音形按 <code>;</code> 进入临时英文。</p></div>
+      <div class="entry"><div class="num">伍</div><h3>双向离线释义</h3><p>在「设置 → 功能 → 候选词」中分别开启英文和中文释义。看到「苹果 apple」时选词上屏中文，看到「apple 苹果」时补全英文。</p></div>
+      <div class="entry"><div class="num">陆</div><h3>Tab 补全英文</h3><p>两笔输入 <code>'app</code>，用方向键选中 apple，按 <code>Tab</code> 补全。接着打下一个词，或按回车上屏。</p></div>
+      <div class="entry"><div class="num">柒</div><h3>用户词库</h3><p>一个文本文件，一行一个词。不写编码就按构词规则自动编码，保存即生效。</p></div>
+      <div class="entry"><div class="num">捌</div><h3>无需辅助功能权限</h3><p>标准的系统输入法，由 macOS 按需加载。不需要辅助功能权限，不常驻登录项。</p></div>
     </div>
   </section>
 
@@ -277,11 +279,11 @@
   <section id="install">
     <div class="head"><h2>安装</h2><span class="no">肆 / INSTALL</span></div>
     <ol class="steps">
-      <li><div><h3>下载并打开安装包</h3><p>下载 <a href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-installer.pkg">cqlb-ime-installer.pkg</a>，双击打开。</p></div></li>
-      <li><div><h3>允许安装包运行</h3><p>安装包本身尚未签名，首次打开会被 macOS 拦下。到 <b>系统设置 → 隐私与安全性</b>，在页面底部点「仍要打开」，再按提示装完。输入法程序本身已通过 Apple 公证。</p></div></li>
-      <li><div><h3>添加输入法</h3><p>到 <b>系统设置 → 键盘 → 文本输入 → 输入法</b>，点 <b>+</b>，在「简体中文」里选「超强两笔」。</p></div></li>
+      <li><div><h3>打开磁盘映像</h3><p>在运行 macOS 14 或更新版本的 Apple 芯片 Mac 上，下载并打开 <a href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-notarized.dmg">DMG</a>。磁盘映像和输入法都已签名并通过 Apple 公证。</p></div></li>
+      <li><div><h3>拖入 Input Methods</h3><p>把 <code>cqlb-ime.app</code> 拖到同一窗口的 <b>Input Methods</b> 快捷方式，按提示授权。升级时选择替换，保留个人设置与词库。推出磁盘映像，注销并重新登录。</p></div></li>
+      <li><div><h3>添加输入法</h3><p>首次安装后，到 <b>系统设置 → 键盘 → 文本输入 → 输入法</b>，点 <b>+</b>，在「简体中文」里选「超强两笔」。</p></div></li>
     </ol>
-    <p class="aside">不想用安装包：下载 <a href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-notarized.zip">cqlb-ime-notarized.zip</a>，解压后把 <code>cqlb-ime.app</code> 放进 <code>/Library/Input Methods/</code>，注销并重新登录。</p>
+    <p class="aside">也可下载 <a href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-installer.pkg">PKG 安装包</a> 或 <a href="https://github.com/cch123/cqlb/releases/latest/download/cqlb-ime-notarized.zip">ZIP 压缩包</a>。两者内的输入法都已签名并公证。PKG 外层未签名，macOS 可能提示无法验证开发者。使用 ZIP 时，将解压后的输入法放入 <code>/Library/Input Methods/</code>，再注销并重新登录。<a href="https://github.com/cch123/cqlb/releases/latest/download/SHA256SUMS">查看校验值</a></p>
   </section>
 
   <section id="keys">
@@ -289,11 +291,12 @@
     <table>
       <tr><td>切换中英文</td><td><kbd class="k">⌥</kbd><kbd class="k">空格</kbd>，或单击 <kbd class="k">Shift</kbd></td></tr>
       <tr><td>选候选词</td><td><kbd class="k">1</kbd>–<kbd class="k">9</kbd>，或鼠标点击</td></tr>
-      <tr><td>上屏高亮的词</td><td><kbd class="k">空格</kbd></td></tr>
-      <tr><td>移动高亮</td><td><kbd class="k">↑</kbd><kbd class="k">↓</kbd><kbd class="k">←</kbd><kbd class="k">→</kbd><kbd class="k">Tab</kbd></td></tr>
+      <tr><td>上屏高亮的词</td><td><kbd class="k">空格</kbd>，临时英文中插入空格</td></tr>
+      <tr><td>移动高亮</td><td><kbd class="k">↑</kbd><kbd class="k">↓</kbd><kbd class="k">←</kbd><kbd class="k">→</kbd></td></tr>
+      <tr><td>补全高亮的英文单词</td><td><kbd class="k">Tab</kbd>，中文和拼音候选中移到下一项</td></tr>
       <tr><td>翻页</td><td><kbd class="k">-</kbd><kbd class="k">=</kbd></td></tr>
       <tr><td>拼音反查</td><td><kbd class="k">i</kbd> 加拼音</td></tr>
-      <tr><td>临时英文</td><td><kbd class="k">'</kbd> 加英文</td></tr>
+      <tr><td>临时英文</td><td>两笔用 <kbd class="k">'</kbd>，音形用 <kbd class="k">;</kbd></td></tr>
       <tr><td>上屏原始输入</td><td><kbd class="k">回车</kbd></td></tr>
       <tr><td>清空输入</td><td><kbd class="k">Esc</kbd></td></tr>
     </table>
@@ -302,7 +305,7 @@
   <footer>
     <div>
       <p>码表：付东升《超强两笔》8.1.3、《超强音形》5.3。码表格式来自 Rime，Emoji 数据来自 OpenCC。</p>
-      <p>以 MIT 许可证开源。</p>
+      <p>代码采用 MIT 许可证。释义数据来自 CC-CEDICT 和 ECDICT，详见<a href="https://github.com/cch123/cqlb#许可证">词库许可</a>。</p>
     </div>
     <div class="r">
       <p><a href="https://github.com/cch123/cqlb">源代码</a></p>
@@ -336,7 +339,7 @@
   ];
 
   var grid = document.getElementById("gaozhi");
-  var keysEl = document.getElementById("keys");
+  var keysEl = document.getElementById("demo-keys");
   var strip = document.getElementById("strip");
   var cols = parseInt(getComputedStyle(grid).getPropertyValue("--cols")) || 10;
   var cells = [];
