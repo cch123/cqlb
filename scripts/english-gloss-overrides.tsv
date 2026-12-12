@@ -1,0 +1,219 @@
+# Editorial choices for the cqlb English glossary, CC BY-SA 4.0.
+# Chinese<TAB>English. A headword alone removes the entry.
+苹果	apple
+蘋果	apple
+苹果机	Mac
+苹果派	apple pie
+苹果树	apple tree
+红苹果	red apple
+青苹果	green apple
+苹果公司	Apple
+平锅	pan
+普遍规律	general rule
+排版功能	typesetting
+骗过	fool
+皮包公司	shell company
+皮包骨头	skin and bones
+银行	bank
+银行股	bank stock
+银行间	interbank
+银行卡	bank card
+银行业	banking
+输入	input
+输入法	input method
+输入框	input field
+输入国	importing country
+输出	output
+代码	code
+程序员	programmer
+打字	type
+两笔	two strokes
+音形	sound and form
+拼音	pinyin
+汉字	Chinese character
+汉语	Chinese
+中文	Chinese
+英文	English
+英语	English
+中国	China
+中国人	Chinese
+北京	Beijing
+北京市	Beijing
+上海	Shanghai
+上海市	Shanghai
+广州	Guangzhou
+杭州	Hangzhou
+深圳	Shenzhen
+重庆	Chongqing
+南京	Nanjing
+西安	Xi'an
+成都	Chengdu
+武汉	Wuhan
+长安	Chang'an
+清华大学	Tsinghua University
+中国人民	Chinese people
+香港	Hong Kong
+东京	Tokyo
+你好	hello
+您好	hello
+你好吗	how are you
+你好世界	hello world
+大家好	hello everyone
+很好	very good
+谢谢你	thank you
+我爱你	I love you
+明天见	see you tomorrow
+不知道	don't know
+不好意思	sorry
+再见	goodbye
+晚安	good night
+早上好	good morning
+早安	good morning
+谢谢	thank you
+不客气	you're welcome
+对不起	sorry
+没关系	never mind
+我	I
+你	you
+她	she
+他	he
+它	it
+我们	we
+他们	they
+我们的	our
+我是	I am
+这是	this is
+一些	some
+些	some
+太	too
+早	morning
+份	portion
+帘	curtain
+芯	core
+亩	mu
+便宜	cheap
+结果	result
+結果	result
+开心	happy
+妈妈	mother
+水平	level
+关于	about
+明白	understand
+事情	matter
+车站	station
+大家	everyone
+这	this
+那	that
+和	and
+是	be
+的	of
+不	not
+一个	one
+# Use the everyday grammatical sense before homographs such as 吧 (bar).
+个	general classifier
+了	completion marker
+吗	question particle
+啊	ah
+呢	what about
+吧	suggestion particle
+着	ongoing action
+中	middle
+重	heavy
+钟	clock
+种	kind
+行	walk
+打	hit
+长	long
+还	still
+好	good
+爱	love
+爱好	hobby
+生活	life
+工作	work
+学习	learn
+学校	school
+今天	today
+时间	time
+现在	now
+明天	tomorrow
+世界	world
+安	safe
+天气	weather
+咖啡	coffee
+手机	mobile phone
+电脑	computer
+计算机	computer
+网络	network
+朋友	friend
+家	home
+人	person
+书	book
+车	car
+开	open
+水	water
+在	at
+说	say
+看	look
+读	read
+讀	read
+写	write
+要	want
+钱	money
+字	character
+咱们	we
+找	find
+最	most
+就	just
+技术	technology
+人工智能	AI
+语言模型	language model
+大模型	large model
+中华人民共和国	PRC
+操作系统	operating system
+机器学习	machine learning
+编程	programming
+编译	compile
+編譯	compile
+内存	memory
+內存	memory
+运行	run
+错误	error
+错误信息	error message
+词库	dictionary
+用户词库	user dictionary
+候选词	candidate
+候选项	candidate
+快捷键	shortcut
+键盘快捷键	keyboard shortcut
+翻页	turn page
+微信	WeChat
+支付宝	Alipay
+百度	Baidu
+腾讯	Tencent
+京东	JD
+程序	program
+算法	algorithm
+数据结构	data structure
+设置	settings
+文件	file
+文件夹	folder
+屏幕	screen
+鼠标	mouse
+应用程序	application
+浏览器	browser
+网站	website
+下载	download
+密码	password
+软件工程师	software engineer
+数据库	database
+开发	development
+开发者	developer
+服务器	server
+工程师	engineer
+互联网	Internet
+字典	dictionary
+翻译	translation
+英语单词	English word
+单词	word
+汉英	Chinese-English
+码表	code table

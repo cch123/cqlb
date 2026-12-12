@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 // Development mode: `cqlb-ime --preview-candidates [horizontal|vertical]
-// [light|dark] [header] [red|orange|green|blue|purple|teal]` shows the
+// [light|dark] [header] [gloss] [pinyin|english] [red|orange|green|blue|purple|teal]` shows the
 // candidate window with sample data over a backdrop window, without
 // registering as an input method. Used to check candidate-window styling.
 if CommandLine.arguments.contains("--preview-candidates") {

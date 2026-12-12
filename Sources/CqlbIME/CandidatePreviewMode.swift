@@ -1,5 +1,6 @@
 import AppKit
 import CqlbCore
+import CqlbCandidateUI
 
 /// Development-only harness for the candidate window (see `main.swift`).
 /// It never touches `EngineHost`, so no dictionaries are loaded.
@@ -46,7 +47,13 @@ enum CandidatePreviewMode {
             DisplayCandidate(text: text, code: code, annotation: code, source: source)
         }
         var state = EngineState.empty
-        if pinyin {
+        if arguments.contains("gloss") || arguments.contains("english") {
+            var config = Config()
+            config.appearance = appearance
+            config.functions.showEnglishGloss = true
+            config.functions.showChineseGloss = true
+            state = SampleCandidates.state(config: config, pinyin: pinyin, english: arguments.contains("english"))
+        } else if pinyin {
             state.preedit = "zhong"
             state.isPinyinMode = true
             state.candidates = [
