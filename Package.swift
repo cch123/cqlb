@@ -17,6 +17,10 @@ let package = Package(
             name: "CqlbCore",
             path: "Sources/CqlbCore"
         ),
+        .target(
+            name: "CqlbCandidateUI",
+            dependencies: ["CqlbCore"]
+        ),
         .executableTarget(
             name: "CqlbQuery",
             dependencies: ["CqlbCore"],
@@ -29,7 +33,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "CqlbIME",
-            dependencies: ["CqlbCore", "CqlbSettingsUI"],
+            dependencies: ["CqlbCore", "CqlbCandidateUI", "CqlbSettingsUI"],
             path: "Sources/CqlbIME",
             linkerSettings: [
                 .linkedFramework("AppKit"),
@@ -47,9 +51,13 @@ let package = Package(
             dependencies: ["CqlbCore"],
             path: "Tests/CqlbCoreTests"
         ),
+        .testTarget(
+            name: "CqlbCandidateUITests",
+            dependencies: ["CqlbCandidateUI", "CqlbCore"]
+        ),
         .target(
             name: "CqlbSettingsUI",
-            dependencies: ["CqlbCore"],
+            dependencies: ["CqlbCore", "CqlbCandidateUI"],
             path: "Sources/CqlbSettingsUI",
             linkerSettings: [
                 .linkedFramework("AppKit"),

@@ -39,6 +39,8 @@ public struct Config: Codable, Sendable, Equatable {
         public var tempEnglish: Bool = true
         public var tempPinyin: Bool = true
         public var reverseLookupDisplay: ReverseLookup = .code
+        public var showEnglishGloss: Bool = false
+        public var showChineseGloss: Bool = false
 
         public enum ReverseLookup: String, Codable, Sendable, CaseIterable {
             case none, code, pinyin, both
@@ -120,6 +122,8 @@ extension Config.Functions {
         tempEnglish = c.value(.tempEnglish, default: d.tempEnglish)
         tempPinyin = c.value(.tempPinyin, default: d.tempPinyin)
         reverseLookupDisplay = c.value(.reverseLookupDisplay, default: d.reverseLookupDisplay)
+        showEnglishGloss = c.value(.showEnglishGloss, default: d.showEnglishGloss)
+        showChineseGloss = c.value(.showChineseGloss, default: d.showChineseGloss)
     }
 }
 
@@ -177,7 +181,9 @@ public extension EngineConfig {
             enableGb2312: config.functions.gb2312Filter,
             enableRecognizer: true,
             annotation: EngineConfig.Annotation(config.functions.reverseLookupDisplay),
-            scheme: config.scheme
+            scheme: config.scheme,
+            showEnglishGloss: config.functions.showEnglishGloss,
+            showChineseGloss: config.functions.showChineseGloss
         )
     }
 }

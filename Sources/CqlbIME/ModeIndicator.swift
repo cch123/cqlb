@@ -1,18 +1,6 @@
 import AppKit
 import CqlbCore
-
-extension Config.Appearance.AccentColor {
-    var nsColor: NSColor {
-        switch self {
-        case .red:    return .systemRed
-        case .orange: return .systemOrange
-        case .green:  return .systemGreen
-        case .blue:   return .systemBlue
-        case .purple: return .systemPurple
-        case .teal:   return .systemTeal
-        }
-    }
-}
+import CqlbCandidateUI
 
 /// Shows a brief indicator when switching between Chinese / English mode.
 /// Modelled on the macOS 14+ system input-source indicator: a compact

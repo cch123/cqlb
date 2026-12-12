@@ -62,6 +62,16 @@ struct AboutView: View {
                 credit("码表格式", "Rime")
                 RowDivider()
                 credit("Emoji 数据", "OpenCC")
+                RowDivider()
+                SettingRow("英文释义", hint: "由 cqlb 节选、整理和补充") {
+                    Link("CC-CEDICT", destination: URL(string: "https://cc-cedict.org/wiki/")!)
+                    Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
+                }
+                RowDivider()
+                SettingRow("中文释义", hint: "由 cqlb 节选和校订") {
+                    Link("ECDICT", destination: URL(string: "https://github.com/skywind3000/ECDICT")!)
+                    Link("MIT", destination: URL(string: "https://github.com/skywind3000/ECDICT/blob/master/LICENSE")!)
+                }
             }
         }
     }

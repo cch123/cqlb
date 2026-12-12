@@ -12,6 +12,8 @@ public struct EngineConfig: Sendable, Equatable {
     public var enableRecognizer: Bool
     public var annotation: Annotation
     public var scheme: Scheme
+    public var showEnglishGloss: Bool
+    public var showChineseGloss: Bool
 
     /// What to show next to each candidate.
     ///
@@ -35,7 +37,9 @@ public struct EngineConfig: Sendable, Equatable {
         enableGb2312: Bool,
         enableRecognizer: Bool,
         annotation: Annotation = .code,
-        scheme: Scheme = .cqlb
+        scheme: Scheme = .cqlb,
+        showEnglishGloss: Bool = false,
+        showChineseGloss: Bool = false
     ) {
         self.candidateCount = candidateCount
         self.maxCodeLength = maxCodeLength
@@ -47,6 +51,8 @@ public struct EngineConfig: Sendable, Equatable {
         self.enableRecognizer = enableRecognizer
         self.annotation = annotation
         self.scheme = scheme
+        self.showEnglishGloss = showEnglishGloss
+        self.showChineseGloss = showChineseGloss
     }
 }
 
@@ -56,12 +62,17 @@ public struct EngineResources: Sendable {
     public var pinyin: CodeTable?
     public var english: CodeTable?
     public var emoji: EmojiDict
+    public var englishGlossary: CandidateGlossary?
+    public var chineseGlossary: CandidateGlossary?
 
-    public init(main: CodeTable, pinyin: CodeTable?, english: CodeTable?, emoji: EmojiDict) {
+    public init(main: CodeTable, pinyin: CodeTable?, english: CodeTable?, emoji: EmojiDict,
+                englishGlossary: CandidateGlossary? = nil, chineseGlossary: CandidateGlossary? = nil) {
         self.main = main
         self.pinyin = pinyin
         self.english = english
         self.emoji = emoji
+        self.englishGlossary = englishGlossary
+        self.chineseGlossary = chineseGlossary
     }
 }
 
@@ -102,12 +113,16 @@ public struct DisplayCandidate: Sendable, Hashable {
     public let code: String
     public let annotation: String
     public let source: Candidate.Source
+    /// Display-only. Never append to the text sent to the IMK client.
+    public let gloss: String?
 
-    public init(text: String, code: String, annotation: String, source: Candidate.Source) {
+    public init(text: String, code: String, annotation: String, source: Candidate.Source,
+                gloss: String? = nil) {
         self.text = text
         self.code = code
         self.annotation = annotation
         self.source = source
+        self.gloss = gloss
     }
 }
 
@@ -122,7 +137,7 @@ public enum EngineResult: Sendable {
 }
 
 /// Snapshot of the composition window for the shell to render.
-public struct EngineState: Sendable {
+public struct EngineState: Sendable, Equatable {
     public var preedit: String                       // what shows inline
     public var candidates: [DisplayCandidate]        // page to display
     public var highlightedIndex: Int                 // inside `candidates`
@@ -134,6 +149,7 @@ public struct EngineState: Sendable {
     /// Buffer matched a recognizer pattern (URL / e-mail) and is passed
     /// through verbatim; there are intentionally no candidates.
     public var isRawMode: Bool
+    public var annotationMode: EngineConfig.Annotation = .code
 
     /// Modes in which an empty candidate list is a valid, visible state
     /// (the user is still typing and can backspace), as opposed to main
@@ -169,7 +185,12 @@ public final class Engine {
             }
             // Codes of one scheme mean nothing in the other.
             if config.scheme != oldValue.scheme { reset() }
-            if config != oldValue { warmIndexes() }
+            if config != oldValue {
+                // These results include filtering and emoji insertion. Don't
+                // carry them across a settings change, even within one page.
+                initialCandidates.removeAll(keepingCapacity: true)
+                warmIndexes()
+            }
         }
     }
     public private(set) var resources: EngineResources
@@ -178,9 +199,16 @@ public final class Engine {
     private var recognizer: Recognizer
 
     private var buffer: String = ""
-    private var allCandidates: [DisplayCandidate] = []
+    private var allCandidates: [Candidate] = []
     private var pageIndex: Int = 0
     private var highlightedIndex: Int = 0
+    // A first letter can match thousands of entries. Reuse its ranked
+    // candidates across compositions, never arbitrary input strings. Main
+    // codes are a fixed ASCII alphabet, so this cache has at most 30 keys.
+    private var initialCandidates: [UInt8: [Candidate]] = [:]
+    // English initials are case-sensitive. This table is immutable for the
+    // engine's lifetime, and these cached completions contain no glosses.
+    private var englishInitials: [UInt8: [Candidate]] = [:]
 
     /// word → shortest cqlb code. Built on first use; dropped by `replaceMain`.
     private var codeIndexStorage: [String: String]?
@@ -224,6 +252,7 @@ public final class Engine {
     public func replaceMain(_ table: CodeTable) {
         reset()
         resources.main = table
+        initialCandidates.removeAll(keepingCapacity: true)
         codeIndexStorage = nil
         warmIndexes()
     }
@@ -235,7 +264,7 @@ public final class Engine {
         }
 
         if let special = event.special {
-            return handleSpecial(special)
+            return handleSpecial(special, modifiers: event.modifiers)
         }
 
         guard let char = event.char else { return .passthrough }
@@ -327,11 +356,12 @@ public final class Engine {
 
     public func selectCandidate(at index: Int) -> EngineResult {
         let pageStart = pageIndex * config.candidateCount
-        let absolute = pageStart + index
-        guard index >= 0, absolute < allCandidates.count else {
+        // Digit keys and clicks can only select a slot on the visible page.
+        guard (0..<config.candidateCount).contains(index),
+              pageStart + index < allCandidates.count else {
             return .update(state())
         }
-        let chosen = allCandidates[absolute]
+        let chosen = allCandidates[pageStart + index]
 
         // English mode: replace the last word in the buffer with the chosen
         // completion, keeping previous words. User continues building a phrase.
@@ -488,7 +518,7 @@ public final class Engine {
 
     // MARK: - Special keys
 
-    private func handleSpecial(_ special: KeyEvent.Special) -> EngineResult {
+    private func handleSpecial(_ special: KeyEvent.Special, modifiers: KeyEvent.Modifiers = []) -> EngineResult {
         switch special {
         case .backspace:
             if buffer.isEmpty { return .passthrough }
@@ -549,6 +579,11 @@ public final class Engine {
             if buffer.isEmpty { return .passthrough }
             reset()
             return .update(state())
+
+        case .tab where modifiers.isEmpty && isEnglishBuffer:
+            // Use the same page-relative selection as a click. This keeps
+            // earlier words editable and leaves Enter to commit the phrase.
+            return selectCandidate(at: highlightedIndex)
 
         case .arrowDown, .arrowRight, .tab:
             if allCandidates.isEmpty {
@@ -618,12 +653,12 @@ public final class Engine {
         allCandidates = query(buffer)
     }
 
-    private func query(_ input: String) -> [DisplayCandidate] {
+    private func query(_ input: String) -> [Candidate] {
         guard let first = input.first else { return [] }
 
         // Prefix dispatch.
         if first == englishPrefix && englishAvailable, let eng = resources.english {
-            return queryEnglish(String(input.dropFirst()), dict: eng)
+            return queryEnglish(input.dropFirst(), dict: eng)
         }
         // Pinyin reverse lookup only kicks in for 3+ character inputs starting
         // with `i`. Short `i`-prefix inputs (`i`, `ib`, `ia`, …) still live in
@@ -661,80 +696,97 @@ public final class Engine {
             && resources.pinyin != nil
     }
 
-    private func queryMain(_ input: String) -> [DisplayCandidate] {
+    private func queryMain(_ input: String) -> [Candidate] {
+        let initial = input.utf8.count == 1 ? input.utf8.first : nil
+        if let initial, let cached = initialCandidates[initial] { return cached }
         let hits = resources.main.lookup(prefix: input, limit: 128)
-        var out: [DisplayCandidate] = []
+        var out: [Candidate] = []
         out.reserveCapacity(hits.count + 8)
         // Skip GB2312 filtering for v-prefix (symbol input) — those entries
         // are specifically symbols that would be wrongly dropped.
         let skipFilter = input.hasPrefix("v")
         for e in hits {
             if !skipFilter && !gb2312.accepts(e.text) { continue }
-            out.append(DisplayCandidate(
-                text: e.text,
-                code: e.code,
-                annotation: annotate(text: e.text, code: e.code, pinyin: nil),
-                source: .main
-            ))
+            out.append(Candidate(text: e.text, code: e.code, weight: e.weight, source: .main))
         }
         // Insert emoji suggestions right after the first matching candidate so
         // they land on page 1 rather than trailing the full result set.
         if config.enableEmoji, let first = out.first {
             let emojis = resources.emoji.emojis(for: first.text)
             if !emojis.isEmpty {
-                let emojiAnno = config.annotation == .none ? "" : first.text
                 let items = emojis.map {
-                    DisplayCandidate(text: $0, code: first.code, annotation: emojiAnno, source: .emoji)
+                    Candidate(text: $0, code: first.code, weight: first.weight, source: .emoji)
                 }
                 out.insert(contentsOf: items, at: 1)
             }
         }
+        if let initial { initialCandidates[initial] = out }
         return out
     }
 
-    private func queryPinyin(_ input: String, dict: CodeTable) -> [DisplayCandidate] {
+    private func queryPinyin(_ input: String, dict: CodeTable) -> [Candidate] {
         // ipinyin codes already carry the leading `i`, so we query with `input` directly.
         let hits = dict.lookup(prefix: input, limit: 128)
-        var out: [DisplayCandidate] = []
-        for e in hits {
-            if !gb2312.accepts(e.text) { continue }
-            // Strip leading `i` for display (xform/^i(.*)/$1/).
-            let py = e.code.hasPrefix("i") ? String(e.code.dropFirst()) : e.code
-            out.append(DisplayCandidate(
-                text: e.text,
-                code: e.code,
-                annotation: annotate(text: e.text, code: codeIndex[e.text], pinyin: py),
-                source: .pinyin
-            ))
+        return hits.compactMap { e in
+            guard gb2312.accepts(e.text) else { return nil }
+            return Candidate(text: e.text, code: e.code, weight: e.weight, source: .pinyin)
         }
-        return out
     }
 
-    private func queryEnglish(_ input: String, dict: CodeTable) -> [DisplayCandidate] {
-        guard !input.isEmpty else { return [] }
-        // For multi-word input ("hello world"), only complete the LAST word.
-        let lastWord = input.split(separator: " ", omittingEmptySubsequences: false).last.map(String.init) ?? input
+    private func queryEnglish(_ input: Substring, dict: CodeTable) -> [Candidate] {
+        // Only the last word drives completion. Avoid splitting the whole
+        // phrase on every keystroke, and keep a trailing space empty.
+        let start = input.lastIndex(of: " ").map { input.index(after: $0) } ?? input.startIndex
+        let lastWord = input[start...]
         guard !lastWord.isEmpty else { return [] }
-        let hits = dict.lookup(prefix: lastWord, limit: 32)
-        return hits.map {
-            DisplayCandidate(text: $0.text, code: $0.code, annotation: "", source: .english)
+        let initial = lastWord.utf8.count == 1 ? lastWord.utf8.first : nil
+        if let initial, let cached = englishInitials[initial] { return cached }
+        let candidates = dict.lookup(prefix: String(lastWord), limit: 32).map {
+            Candidate(text: $0.text, code: $0.code, weight: $0.weight, source: .english)
         }
+        if let initial { englishInitials[initial] = candidates }
+        return candidates
     }
 
-    /// Build the display annotation for a candidate per `config.annotation`.
-    /// `code` / `pinyin` are looked up from the reverse indexes when nil.
-    private func annotate(text: String, code: String?, pinyin: String?) -> String {
-        switch config.annotation {
-        case .none:
-            return ""
-        case .code:
-            return code ?? ""
-        case .pinyin:
-            return pinyin ?? pinyinIndex[text] ?? ""
-        case .both:
-            let parts = [code, pinyin ?? pinyinIndex[text]].compactMap { $0 }.filter { !$0.isEmpty }
-            return parts.joined(separator: " ")
+    /// Only decorate the visible page. Ranking, rival detection and every
+    /// commit path operate on the original dictionary text in allCandidates.
+    private func displayCandidate(_ candidate: Candidate) -> DisplayCandidate {
+        let text = candidate.text
+        let mode = config.annotation
+        var annotation = ""
+        var gloss: String?
+        switch candidate.source {
+        case .main, .pinyin:
+            if mode == .code || mode == .both {
+                annotation = candidate.source == .main ? candidate.code : (codeIndex[text] ?? "")
+            }
+            if mode == .pinyin || mode == .both {
+                // ipinyin includes the mode prefix in its dictionary codes.
+                let reading = candidate.source == .pinyin
+                    ? String(candidate.code.dropFirst()) : (pinyinIndex[text] ?? "")
+                if !reading.isEmpty {
+                    if !annotation.isEmpty { annotation += " " }
+                    annotation += reading
+                }
+            }
+            if config.showEnglishGloss { gloss = resources.englishGlossary?[text] }
+        case .emoji:
+            // Suggestions are always inserted after the first main match.
+            if mode != .none { annotation = allCandidates.first?.text ?? "" }
+        case .english:
+            if config.showChineseGloss, let dictionary = resources.chineseGlossary {
+                // Match the completion itself, not the typed prefix or the
+                // phrase. Preserve distinct acronyms (US vs us) before folding.
+                gloss = dictionary[text]
+                if gloss == nil, text.first?.isUppercase == true {
+                    gloss = dictionary[text.lowercased()]
+                }
+            }
+        case .punct:
+            break
         }
+        return DisplayCandidate(text: text, code: candidate.code, annotation: annotation,
+                                source: candidate.source, gloss: gloss)
     }
 
     // MARK: - Reverse indexes
@@ -826,7 +878,7 @@ public final class Engine {
         let pageSize = config.candidateCount
         let start = page * pageSize
         let end = min(start + pageSize, allCandidates.count)
-        let slice = start < end ? Array(allCandidates[start..<end]) : []
+        let slice = start < end ? allCandidates[start..<end].map(displayCandidate) : []
         return EngineState(
             preedit: displayPreedit(),
             candidates: slice,
@@ -836,7 +888,8 @@ public final class Engine {
             hasNextPage: end < allCandidates.count,
             isPinyinMode: isInPinyinMode(),
             isEnglishMode: isEnglishBuffer,
-            isRawMode: !buffer.isEmpty && recognizer.match(buffer) != nil
+            isRawMode: !buffer.isEmpty && recognizer.match(buffer) != nil,
+            annotationMode: config.annotation
         )
     }
 

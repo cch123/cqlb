@@ -36,7 +36,7 @@ struct FunctionsView: View {
                 RowDivider()
                 SettingToggle(
                     "临时英文",
-                    hint: "以 \(String(model.config.scheme.englishPrefix)) 开头输入英文，空格连词，回车上屏",
+                    hint: "以 \(String(model.config.scheme.englishPrefix)) 开头输入英文，方向键选词，Tab 补全，回车上屏",
                     isOn: $model.config.functions.tempEnglish
                 )
                 RowDivider()
@@ -64,6 +64,21 @@ struct FunctionsView: View {
                     .labelsHidden()
                     .fixedSize()
                 }
+                RowDivider()
+                SettingToggle(
+                    "英文释义",
+                    hint: "在中文候选旁显示简短英文，如「苹果 apple」。离线查询，选词仍上屏中文",
+                    isOn: $model.config.functions.showEnglishGloss
+                )
+                RowDivider()
+                SettingToggle(
+                    "中文释义",
+                    hint: model.config.functions.tempEnglish
+                        ? "临时英文输入 \(String(model.config.scheme.englishPrefix))apple 时显示「apple 苹果」。选词和回车仍输入英文"
+                        : "开启「临时英文」后，可在英文候选旁显示简短中文",
+                    isOn: $model.config.functions.showChineseGloss
+                )
+                .disabled(!model.config.functions.tempEnglish)
             }
 
             Card("用户词库") {

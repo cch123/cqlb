@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import CqlbCore
+import CqlbCandidateUI
 
 extension Config.Appearance.AccentColor {
     var color: Color {
@@ -63,10 +64,7 @@ struct AppearanceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            PreviewStage(
-                appearance: model.config.appearance,
-                showAnnotation: model.config.functions.reverseLookupDisplay != .none
-            )
+            PreviewStage(config: model.config)
 
             Card("颜色") {
                 SettingRow("外观") {
@@ -192,188 +190,98 @@ private struct AccentSwatch: View {
 /// Hero area: the candidate-window preview floating over a gradient in the
 /// accent color, the way the real window floats over a document.
 private struct PreviewStage: View {
-    let appearance: Config.Appearance
-    let showAnnotation: Bool
-
-    private var accent: Color { appearance.accentColor.color }
+    let config: Config
+    @State private var previewEnglish = false
+    private var accent: Color { config.appearance.accentColor.color }
 
     var body: some View {
-        ZStack {
-            // Gradient stage.
-            ZStack {
-                Rectangle().fill(accent.gradient)
-                Circle()
-                    .fill(accent)
-                    .hueRotation(.degrees(55))
-                    .frame(width: 320)
-                    .blur(radius: 70)
-                    .offset(x: 190, y: 70)
-                Circle()
-                    .fill(accent)
-                    .hueRotation(.degrees(-50))
-                    .frame(width: 260)
-                    .blur(radius: 70)
-                    .offset(x: -220, y: -80)
-                Circle()
-                    .fill(.white.opacity(0.22))
-                    .frame(width: 200)
-                    .blur(radius: 60)
-                    .offset(x: -60, y: -110)
+        if config.functions.tempEnglish {
+            Picker("预览", selection: $previewEnglish) {
+                Text("中文候选").tag(false)
+                Text("临时英文").tag(true)
             }
-            .saturation(1.15)
-
-            CandidatePreview(appearance: appearance, showAnnotation: showAnnotation)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 180)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 216)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
-        )
-        .shadow(color: accent.opacity(0.35), radius: 22, y: 10)
+        let state = SampleCandidates.state(config: config, english: previewEnglish && config.functions.tempEnglish)
+        CandidatePreview(state: state, appearance: config.appearance)
+            .allowsHitTesting(false)
+            .shadow(color: .black.opacity(0.24), radius: 15, y: 7)
+            .padding(18)
+            .frame(maxWidth: .infinity, minHeight: 216)
+            .background {
+                ZStack {
+                    Rectangle().fill(accent.gradient)
+                    Circle()
+                        .fill(accent)
+                        .hueRotation(.degrees(55))
+                        .frame(width: 320)
+                        .blur(radius: 70)
+                        .offset(x: 190, y: 70)
+                    Circle()
+                        .fill(accent)
+                        .hueRotation(.degrees(-50))
+                        .frame(width: 260)
+                        .blur(radius: 70)
+                        .offset(x: -220, y: -80)
+                    Circle()
+                        .fill(.white.opacity(0.22))
+                        .frame(width: 200)
+                        .blur(radius: 60)
+                        .offset(x: -60, y: -110)
+                }
+                .saturation(1.15)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
+            )
+            .shadow(color: accent.opacity(0.35), radius: 22, y: 10)
     }
 }
 
-/// Live mock of the candidate window. Mirrors `CandidateView` in the IME:
-/// accent pill behind the highlighted candidate, next-key hints, optional
-/// code row, capsule panel in horizontal layout.
-private struct CandidatePreview: View {
+/// SwiftUI proposes the available width. The same AppKit panel as the IME
+/// computes its own height, including wrapped rows and the optional code line.
+private struct CandidatePreview: NSViewRepresentable {
+    let state: EngineState
     let appearance: Config.Appearance
-    let showAnnotation: Bool
 
-    /// (text, keys still to type after the sample preedit "ld")
-    private static let samples: [(text: String, hint: String)] = [
-        ("两", ""), ("笔", "b"), ("输入", "c"), ("法", "gk"), ("超强", "h"),
-    ]
+    final class Host: NSView {
+        let panel = CandidatePanelView(frame: .zero)
+        var sample: CandidatePreview?
 
-    private var size: CGFloat { CGFloat(min(max(appearance.fontSize, 10), 32)) }
-    private var small: CGFloat { max(10, (size * 0.68).rounded()) }
-    private var accent: Color { appearance.accentColor.color }
-    private var horizontal: Bool { appearance.layout == .horizontal }
-    /// The preview illustrates style, not page size: cap the rows so a
-    /// vertical 9-candidate page still fits the stage.
-    private var items: [(text: String, hint: String)] {
-        let cap = horizontal ? 4 : 3
-        return Array(Self.samples.prefix(min(max(appearance.candidateCount, 1), cap)))
+        override func layout() {
+            super.layout()
+            guard let sample, bounds.width > 0 else { return }
+            let size = panel.update(state: sample.state, appearance: sample.appearance, maxWidth: bounds.width)
+            panel.frame = NSRect(x: round((bounds.width - size.width) / 2), y: 0,
+                                 width: size.width, height: size.height)
+        }
     }
-    private var candidateFont: Font {
-        NSFont(name: appearance.font, size: size) != nil
-            ? .custom(appearance.font, fixedSize: size)
-            : .system(size: size, weight: .medium)
+
+    func makeNSView(context: Context) -> Host {
+        let host = Host()
+        host.addSubview(host.panel)
+        return host
     }
-    private var forcedScheme: SwiftUI.ColorScheme? {
+
+    func updateNSView(_ view: Host, context: Context) {
         switch appearance.colorScheme {
-        case .system: return nil
-        case .light:  return .light
-        case .dark:   return .dark
+        case .system: view.panel.appearance = nil
+        case .light:  view.panel.appearance = NSAppearance(named: .aqua)
+        case .dark:   view.panel.appearance = NSAppearance(named: .darkAqua)
         }
-    }
-    private var rowHeight: CGFloat { max(28, size + 14) }
-    private var panelRadius: CGFloat {
-        if horizontal { return appearance.showPreedit ? 16 : (rowHeight + 12) / 2 }
-        return min(10, rowHeight / 2) + 6
+        view.sample = self
+        view.needsLayout = true
+        view.invalidateIntrinsicContentSize()
     }
 
-    var body: some View {
-        let panel = VStack(alignment: .leading, spacing: 2) {
-            if appearance.showPreedit {
-                Text("ld")
-                    .font(.system(size: max(11, size - 4), weight: .medium, design: .monospaced))
-                    .foregroundStyle(accent)
-                    .padding(.horizontal, 9)
-                    .frame(height: max(22, size + 6))
-            }
-            if horizontal {
-                HStack(spacing: 2) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                        candidate(i, item)
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                        candidate(i, item)
-                    }
-                }
-                .fixedSize(horizontal: true, vertical: false)
-            }
-        }
-        .padding(6)
-        // Near-opaque: the stage behind is saturated, and a thin material
-        // would tint the panel with it and wash out the accent-colored text.
-        .background(
-            Color(nsColor: .windowBackgroundColor).opacity(0.86),
-            in: RoundedRectangle(cornerRadius: panelRadius, style: .continuous)
-        )
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: panelRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: panelRadius, style: .continuous)
-                .strokeBorder(.white.opacity(0.22), lineWidth: 0.5)
-        )
-        .overlay {
-            if appearance.glow {
-                // Static stand-in for the IME's flowing border light.
-                RoundedRectangle(cornerRadius: panelRadius, style: .continuous)
-                    .strokeBorder(
-                        AngularGradient(
-                            colors: [.clear, accent, .white, accent, .clear, .clear, accent.opacity(0.8), .clear, .clear],
-                            center: .center,
-                            angle: .degrees(200)
-                        ),
-                        lineWidth: 1.5
-                    )
-            }
-        }
-        .shadow(color: .black.opacity(0.28), radius: 18, y: 10)
-        .fixedSize()
-        .animation(.snappy(duration: 0.22), value: appearance)
-
-        if let forcedScheme {
-            panel.environment(\.colorScheme, forcedScheme)
-        } else {
-            panel
-        }
-    }
-
-    private func candidate(_ index: Int, _ item: (text: String, hint: String)) -> some View {
-        let on = index == 0
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text("\(index + 1)")
-                .font(.system(size: small, weight: .medium).monospacedDigit())
-                .foregroundStyle(on ? AnyShapeStyle(.white.opacity(0.72)) : AnyShapeStyle(.secondary))
-            Text(item.text)
-                .font(candidateFont)
-                .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            if showAnnotation && !item.hint.isEmpty {
-                Text(item.hint)
-                    .font(.system(size: small, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(accent))
-            }
-        }
-        .lineLimit(1)
-        .padding(.horizontal, 11)
-        .frame(height: rowHeight)
-        .frame(maxWidth: horizontal ? nil : .infinity, alignment: .leading)
-        .background {
-            if on {
-                let shape = RoundedRectangle(
-                    cornerRadius: horizontal ? rowHeight / 2 : min(10, rowHeight / 2),
-                    style: .continuous
-                )
-                if appearance.glow {
-                    // Two-hue sweep with a glow, as in the IME.
-                    shape.fill(accent)
-                        .overlay(
-                            shape.fill(accent)
-                                .hueRotation(.degrees(38))
-                                .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
-                        )
-                        .shadow(color: accent.opacity(0.65), radius: 7)
-                } else {
-                    shape.fill(accent.gradient)
-                }
-            }
-        }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Host, context: Context) -> CGSize? {
+        let width = min(800, proposal.width ?? 800)
+        let size = CandidatePanelView.measure(state: state, appearance: appearance, maxWidth: width)
+        return CGSize(width: width, height: size.height)
     }
 }

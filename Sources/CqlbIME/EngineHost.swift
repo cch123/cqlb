@@ -165,7 +165,17 @@ final class EngineHost {
         ).expandingTildeInPath))
         let emoji = (try? EmojiDict.load(from: emojiURLs)) ?? EmojiDict.empty
 
-        return EngineResources(main: main, pinyin: pinyin, english: english, emoji: emoji)
+        func glossary(_ filename: String) -> CandidateGlossary? {
+            guard let url = bundleDicts?.appendingPathComponent(filename),
+                  let glossary = try? CandidateGlossary(contentsOf: url) else {
+                Log.engine.error("Glossary unavailable: \(filename)")
+                return nil
+            }
+            return glossary
+        }
+        return EngineResources(main: main, pinyin: pinyin, english: english, emoji: emoji,
+                               englishGlossary: glossary("english_gloss.tsv"),
+                               chineseGlossary: glossary("chinese_gloss.tsv"))
     }
 
     /// Watch the config *directory*, not the file. `ConfigStore.save` writes

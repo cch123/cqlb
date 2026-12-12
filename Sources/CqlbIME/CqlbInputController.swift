@@ -27,6 +27,9 @@ final class CqlbInputController: IMKInputController {
     private var shiftDownTime: TimeInterval = 0
     private var shiftWasUsedAsModifier = false
     private let shiftTapThreshold: TimeInterval = 0.3
+    // IMK calls cross into the client app. Only publish actual changes to
+    // its marked text, and forget it when this client ends a composition.
+    private var markedText = ""
 
     // MARK: - Lifecycle
 
@@ -36,6 +39,7 @@ final class CqlbInputController: IMKInputController {
         // changed via Settings since we last looked.
         EngineHost.shared.reloadConfigIfChanged()
         EngineHost.shared.engine.reset()
+        markedText = ""
         Log.imk.log("activateServer")
     }
 
@@ -49,12 +53,9 @@ final class CqlbInputController: IMKInputController {
         if !state.preedit.isEmpty, let first = state.candidates.first {
             commit(first.text, to: sender)
         } else if !state.preedit.isEmpty {
-            // Nothing to commit; clear the inline marked text.
-            if let client = sender as? IMKTextInput {
-                client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                                     replacementRange: NSRange(location: NSNotFound, length: 0))
-            }
+            setMarkedText("", client: sender)
         }
+        markedText = ""
         engine.reset()
         CandidateWindowController.shared.hide()
         Log.imk.log("deactivateServer")
@@ -69,6 +70,7 @@ final class CqlbInputController: IMKInputController {
         if !state.preedit.isEmpty, let first = state.candidates.first {
             commit(first.text, to: sender)
         }
+        markedText = ""
         engine.reset()
         CandidateWindowController.shared.hide()
     }
@@ -278,10 +280,12 @@ final class CqlbInputController: IMKInputController {
 
         switch result {
         case .passthrough:
-            let s = engine.currentState()
-            if s.preedit.isEmpty && s.candidates.isEmpty {
+            // Idle shortcuts, arrows and deletes must reach the app without
+            // an empty replacement. A dictionary reload can reset the engine
+            // while a previous composition is still marked in this client.
+            if !markedText.isEmpty && engine.currentState().preedit.isEmpty {
                 CandidateWindowController.shared.hide()
-                clearMarkedText(client: sender)
+                setMarkedText("", client: sender)
             }
             return false
 
@@ -315,12 +319,16 @@ final class CqlbInputController: IMKInputController {
             Log.imk.error("commit: client is not IMKTextInput")
             return
         }
+        // insertText replaces the marked range. A subsequent empty mark is
+        // redundant and can force another text-layout pass in the client.
+        markedText = ""
         client.insertText(text,
                           replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
     private func setMarkedText(_ text: String, client sender: Any!) {
-        guard let client = sender as? IMKTextInput else { return }
+        guard text != markedText, let client = sender as? IMKTextInput else { return }
+        markedText = text
         // Selection at end → visual caret at end of preedit.
         let sel = NSRange(location: (text as NSString).length, length: 0)
         client.setMarkedText(text,
@@ -328,16 +336,17 @@ final class CqlbInputController: IMKInputController {
                              replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
-    private func clearMarkedText(client sender: Any!) {
-        guard let client = sender as? IMKTextInput else { return }
-        client.setMarkedText("",
-                             selectionRange: NSRange(location: 0, length: 0),
-                             replacementRange: NSRange(location: NSNotFound, length: 0))
-    }
-
     // MARK: - Candidate window + inline preedit
 
     private func updateUI(state: EngineState, client sender: Any!) {
+        // An invalid main code is discarded. Don't put it into the document
+        // only to immediately erase it. Pinyin, raw and English keep editing.
+        if state.candidates.isEmpty && (state.preedit.isEmpty || !state.keepsPreeditWithoutCandidates) {
+            if !state.preedit.isEmpty { EngineHost.shared.engine.reset() }
+            setMarkedText("", client: sender)
+            CandidateWindowController.shared.hide()
+            return
+        }
         // Inline preedit in the client keeps the composing code inside the
         // active text field instead of drawing it only in our candidate UI.
         setMarkedText(state.preedit, client: sender)
@@ -346,20 +355,6 @@ final class CqlbInputController: IMKInputController {
         // `client()` rather than capturing `sender`.
         let onSelect: (Int) -> Void = { [weak self] index in
             self?.candidateClicked(index)
-        }
-
-        if state.candidates.isEmpty {
-            if state.keepsPreeditWithoutCandidates && !state.preedit.isEmpty {
-                let caret = clientCaretRect(sender, markedLength: (state.preedit as NSString).length)
-                CandidateWindowController.shared.show(state: state, near: caret, onSelect: onSelect)
-                return
-            }
-            CandidateWindowController.shared.hide()
-            if !state.preedit.isEmpty {
-                EngineHost.shared.engine.reset()
-                clearMarkedText(client: sender)
-            }
-            return
         }
 
         let caret = clientCaretRect(sender, markedLength: (state.preedit as NSString).length)
@@ -449,7 +444,7 @@ final class CqlbInputController: IMKInputController {
             if !stateBeforeToggle.preedit.isEmpty, let first = stateBeforeToggle.candidates.first {
                 commit(first.text, to: sender)
             } else {
-                clearMarkedText(client: sender)
+                setMarkedText("", client: sender)
             }
             engine.reset()
             CandidateWindowController.shared.hide()

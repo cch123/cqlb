@@ -32,10 +32,14 @@ struct ShortcutsView: View {
             Card("候选词") {
                 SettingRow("选择候选词") { KeyBadge("1 – 9"); KeyBadge("鼠标点击") }
                 RowDivider()
-                SettingRow("上屏高亮的候选词") { KeyBadge("空格") }
+                SettingRow("上屏高亮的候选词", hint: "临时英文中，空格用于连词") { KeyBadge("空格") }
                 RowDivider()
                 SettingRow("移动高亮") {
-                    KeyBadge("↑"); KeyBadge("↓"); KeyBadge("←"); KeyBadge("→"); KeyBadge("Tab")
+                    KeyBadge("↑"); KeyBadge("↓"); KeyBadge("←"); KeyBadge("→")
+                }
+                RowDivider()
+                SettingRow("补全高亮的英文单词", hint: "输入中文或拼音反查时，Tab 将高亮移到下一项") {
+                    KeyBadge("Tab")
                 }
                 RowDivider()
                 SettingRow("翻页") {

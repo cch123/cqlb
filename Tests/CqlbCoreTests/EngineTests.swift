@@ -45,7 +45,7 @@ private let defaultEnglish: [Entry] = [
     Entry(text: "world", code: "world", weight: 0),
 ]
 
-private extension Engine {
+extension Engine {
     @discardableResult
     func type(_ s: String) -> [EngineResult] {
         s.map { processKey(KeyEvent(char: $0)) }
@@ -55,11 +55,11 @@ private extension Engine {
     }
 }
 
-private func committed(_ results: [EngineResult]) -> String {
+func committed(_ results: [EngineResult]) -> String {
     results.compactMap { if case .commit(let t, _) = $0 { return t } else { return nil } }.joined()
 }
 
-private func committed(_ r: EngineResult) -> String? {
+func committed(_ r: EngineResult) -> String? {
     if case .commit(let t, _) = r { return t }
     return nil
 }
@@ -143,6 +143,64 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(committed(e.press(.enter)), "Hi")
     }
 
+    func testEnglishTabCompletesHighlightedWordAcrossPagesAndKeepsEditing() {
+        let e = makeEngine { $0.candidateCount = 1 }
+        e.type("'he")
+        _ = e.press(.arrowDown)
+        XCTAssertEqual(e.currentState().pageIndex, 1)
+        guard case .update(let state) = e.press(.tab) else {
+            return XCTFail("Tab should keep the English phrase editable")
+        }
+        XCTAssertEqual(state.preedit, "'hello ")
+        XCTAssertTrue(state.candidates.isEmpty)
+        XCTAssertTrue(state.isEnglishMode)
+        _ = e.press(.tab)
+        XCTAssertEqual(e.currentState().preedit, "'hello ")
+        e.type("wo")
+        _ = e.press(.tab)
+        XCTAssertEqual(committed(e.press(.enter)), "hello world")
+    }
+
+    func testTabWithoutEnglishCandidatesOrInChineseMode() {
+        let e = makeEngine()
+        guard case .passthrough = e.press(.tab) else { return XCTFail("Idle Tab belongs to the app") }
+        e.type("'xyz")
+        _ = e.press(.tab)
+        XCTAssertEqual(committed(e.press(.enter)), "xyz")
+        for code in ["a", "izhong"] {
+            e.type(code)
+            _ = e.press(.tab)
+            XCTAssertEqual(e.currentState().highlightedIndex, 1)
+            _ = e.press(.escape)
+        }
+    }
+
+    func testModifiedTabDoesNotAcceptEnglishCompletion() {
+        let e = makeEngine()
+        e.type("'he")
+        for modifier in [KeyEvent.Modifiers.shift, .option, .control, .command] {
+            _ = e.processKey(KeyEvent(char: nil, special: .tab, modifiers: modifier))
+            XCTAssertEqual(e.currentState().preedit, "'he")
+        }
+    }
+
+    func testEnglishInitialsAreCaseSensitiveAndOnlyCompleteLastWord() {
+        let engine = makeEngine(english: [
+            Entry(text: "apple", code: "apple", weight: 1),
+            Entry(text: "Apple", code: "Apple", weight: 1),
+        ])
+        engine.type("'a")
+        XCTAssertEqual(engine.currentState().candidates.map(\.text), ["apple"])
+        _ = engine.press(.escape)
+        engine.type("'A1")
+        XCTAssertEqual(engine.currentState().preedit, "'Apple ")
+        XCTAssertTrue(engine.currentState().candidates.isEmpty)
+        engine.type("a")
+        XCTAssertEqual(engine.currentState().candidates.map(\.text), ["apple"])
+        engine.type("1")
+        XCTAssertEqual(committed(engine.press(.enter)), "Apple apple")
+    }
+
     func testEnterInPinyinModeStripsPrefix() {
         let e = makeEngine()
         e.type("izho")
@@ -183,6 +241,25 @@ final class EngineTests: XCTestCase {
         e.config.enableGb2312 = false
         e.type("k")
         XCTAssertTrue(e.currentState().candidates.contains { $0.text == "䶮" })
+    }
+
+    func testFirstKeyCacheRespectsEmojiSettingsAndTableReplacement() {
+        let engine = Engine(resources: EngineResources(
+            main: CodeTable(name: "main", entries: [Entry(text: "苹果", code: "pbgg", weight: 1)]),
+            pinyin: nil, english: nil, emoji: EmojiDict(mapping: ["苹果": ["🍎"]])
+        ))
+        for _ in 0..<2 {
+            engine.type("p")
+            XCTAssertEqual(engine.currentState().candidates.map(\.text), ["苹果", "🍎"])
+            XCTAssertEqual(committed(engine.press(.space)), "苹果")
+        }
+        engine.config.enableEmoji = false
+        engine.type("p")
+        XCTAssertEqual(engine.currentState().candidates.map(\.text), ["苹果"])
+        engine.replaceMain(CodeTable(name: "new", entries: [Entry(text: "平", code: "p", weight: 1)]))
+        engine.type("p")
+        XCTAssertEqual(engine.currentState().candidates.map(\.text), ["平"])
+        XCTAssertEqual(committed(engine.press(.space)), "平")
     }
 
     func testCandidateCountIsClamped() {

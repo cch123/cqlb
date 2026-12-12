@@ -8,6 +8,7 @@ DIST_DIR     := dist
 IME_BUNDLE   := $(DIST_DIR)/cqlb-ime.app
 IME_NOTARY_ZIP := $(DIST_DIR)/cqlb-ime-notary-submit.zip
 IME_DIST_ZIP := $(DIST_DIR)/cqlb-ime-notarized.zip
+IME_DIST_DMG := $(DIST_DIR)/cqlb-ime-notarized.dmg
 PKG_ROOT     := $(DIST_DIR)/pkg-root
 PKG_UNSIGNED := $(DIST_DIR)/cqlb-ime-unsigned.pkg
 PKG_DIST     := $(DIST_DIR)/cqlb-ime-installer.pkg
@@ -50,9 +51,9 @@ export CLANG_MODULE_CACHE_PATH
 
 DICT_FILES   := cqlb.dict.yaml cqlb.src.dict.yaml \
                 cqyx.dict.yaml cqyx.src.dict.yaml ipinyin.dict.yaml \
-                english.dict.yaml emoji_word.txt emoji_category.txt
+                english.dict.yaml english_gloss.tsv chinese_gloss.tsv emoji_word.txt emoji_category.txt
 
-.PHONY: build install clean uninstall test preview build-ime bundle-ime install-ime notarize-ime package-ime pkg-ime package-installer uninstall-ime
+.PHONY: build install clean uninstall test preview build-ime bundle-ime install-ime notarize-ime package-ime dmg-ime pkg-ime package-installer uninstall-ime
 
 build: build-ime
 
@@ -90,6 +91,8 @@ build-ime:
 	fi
 
 bundle-ime: build-ime
+	@test -s Dicts/english_gloss.tsv || { echo "error: missing Dicts/english_gloss.tsv"; exit 1; }
+	@test -s Dicts/chinese_gloss.tsv || { echo "error: missing Dicts/chinese_gloss.tsv"; exit 1; }
 	@echo "==> generating icons"
 	@# IME menu / picker icons use TIFF, matching Apple's built-in input
 	@# methods. The app icon remains ICNS for Finder/LaunchServices paths.
@@ -115,7 +118,7 @@ bundle-ime: build-ime
 			cp Resources/$$lproj/*.strings "$(IME_BUNDLE)/Contents/Resources/$$lproj/" 2>/dev/null || true; \
 		fi; \
 	done
-	@for f in $(DICT_FILES); do \
+	@set -e; for f in $(DICT_FILES); do \
 		if [ -f "Dicts/$$f" ]; then \
 			cp "Dicts/$$f" "$(IME_BUNDLE)/Contents/Resources/Dicts/$$f"; \
 		fi; \
@@ -180,22 +183,35 @@ notarize-ime:
 	@echo "==> validating stapled notarization ticket"
 	@xcrun stapler validate "$(IME_BUNDLE)"
 	@codesign --verify --strict --verbose=2 -R="notarized" "$(IME_BUNDLE)"
-	@echo "==> refreshing LaunchServices"
-	@/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister \
-		-f "$(IME_BUNDLE)" >/dev/null
-	@killall TextInputMenuAgent 2>/dev/null || true
+	@# Only installation should register an input source. Registering the
+	@# release staging copy can redirect the system to a temporary build.
 	@echo "==> creating distributable zip"
 	@ditto -c -k --keepParent "$(IME_BUNDLE)" "$(IME_DIST_ZIP)"
 	@echo ""
 	@echo "notarization complete. Distributable archive:"
 	@echo "  $(IME_DIST_ZIP)"
-	@echo ""
-	@echo "Open System Settings → Keyboard →"
-	@echo "Text Input → Input Sources → + and look for 超强两笔."
 
 package-ime:
 	@$(MAKE) CONFIG=release bundle-ime
 	@$(MAKE) CONFIG=release notarize-ime
+
+dmg-ime:
+	@xcrun stapler validate "$(IME_BUNDLE)"
+	@codesign --verify --strict --verbose=2 -R="notarized" "$(IME_BUNDLE)"
+	@# Include the stapled app and a link to the system input-method folder.
+	@# The image has its own signature and ticket for offline verification.
+	@set -eu; \
+		root=$$(mktemp -d "$(DIST_DIR)/dmg-root.XXXXXXXX"); \
+		trap 'rm -rf "$$root"' EXIT; \
+		ditto --noqtn "$(IME_BUNDLE)" "$$root/cqlb-ime.app"; \
+		ln -s "/Library/Input Methods" "$$root/Input Methods"; \
+		hdiutil create -ov -format UDZO -fs HFS+ -volname "超强两笔 $(PKG_VERSION)" \
+			-srcfolder "$$root" "$(IME_DIST_DMG)"
+	@codesign --force --timestamp --sign "$(IME_CERT_NAME)" "$(IME_DIST_DMG)"
+	@xcrun notarytool submit "$(IME_DIST_DMG)" --keychain-profile "$(NOTARY_PROFILE)" --wait
+	@xcrun stapler staple "$(IME_DIST_DMG)"
+	@xcrun stapler validate "$(IME_DIST_DMG)"
+	@codesign --verify --strict --verbose=2 "$(IME_DIST_DMG)"
 
 pkg-ime:
 	@test -d "$(IME_BUNDLE)" \
